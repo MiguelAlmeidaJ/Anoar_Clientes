@@ -1,0 +1,1 @@
+export default function Welcome(){return <main><div className="brand">ANOAR <span>CLIENTES</span></div><section><p className="eyebrow">GESTÃO CENTRALIZADA</p><h1>Uma operação.<br/>Todas as conexões.</h1><p>Clientes, serviços e hospedagens em um só lugar.</p><small>Ambiente em desenvolvimento · Nenhum dado de cliente disponível</small></section></main>}

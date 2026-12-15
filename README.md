@@ -1,5 +1,30 @@
 # ANOAR Clientes
 
-Central de gestão de clientes, serviços e hospedagens da ANOAR.
+Fundação Laravel 12 + Inertia + React + TypeScript para hospedagem compartilhada DirectAdmin. PHP 8.2+ (preferencialmente 8.3 ou superior), Composer, Node para build local e MySQL.
 
-Desenvolvimento na branch `develop`; `main` reservada para versões estáveis.
+## Desenvolvimento local
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+npm install
+npm run build
+php artisan serve
+```
+
+Configure o banco no `.env` antes de implementar persistência. A tela inicial é pública e não contém dados reais. Autenticação e módulos administrativos ainda não implementados.
+
+## Deploy
+
+A raiz web deve apontar exclusivamente para `public/`. Nunca envie `.env` ao GitHub. Gere os assets localmente; não é necessário manter Node rodando em produção. Valide extensões PHP, Composer, permissões e cron com o provedor antes do deploy.
+
+## Fluxo Git
+
+- `main`: versões estáveis.
+- `develop`: desenvolvimento.
+- Agrupar alterações relacionadas em commits funcionais; usar squash merge quando apropriado.
+
+## Próximas etapas
+
+Autenticação administrativa, clientes, serviços, contratos e integração DirectAdmin somente leitura com Login Key restrita. Não realizar operações sobre hospedagens reais antes da validação de permissões e testes.
