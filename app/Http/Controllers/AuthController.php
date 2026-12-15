@@ -16,7 +16,7 @@ class AuthController
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages(['email'=>'Muitas tentativas. Aguarde um minuto e tente novamente.']);
         }
-        if (!Auth::attempt($credentials)) {
+        if (!Auth::attempt($credentials, $request->boolean('remember'))) {
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages(['email'=>'E-mail ou senha inválidos.']);
         }
