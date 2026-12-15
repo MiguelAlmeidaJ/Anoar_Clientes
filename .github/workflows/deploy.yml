@@ -4,17 +4,19 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: anoar-production
   cancel-in-progress: false
 jobs:
-  deploy:
+  package:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -23,27 +25,22 @@ jobs:
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
           npm run build
           test -s public/build/manifest.json
-      - name: Configure SSH
+      - name: Package and publish release
         env:
-          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
-      - name: Deploy
-        env:
-          HOST: ${{ secrets.SSH_HOST }}
-          PORT: ${{ secrets.SSH_PORT }}
-          USER: ${{ secrets.SSH_USERNAME }}
-          ROOT: ${{ secrets.DEPLOY_PATH }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$ROOT" == /home/"$USER"/domains/clientes.anoar.com.br ]]
-          [[ "$PORT" =~ ^[0-9]+$ ]]
-          remote="$USER@$HOST"
-          sshcmd=(ssh -p "$PORT" -i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes)
-          "${sshcmd[@]}" "$remote" "test -f '$ROOT/app/.env' && test -f '$ROOT/public_html/index.php' && test ! -L '$ROOT/app' && test ! -L '$ROOT/public_html' && command -v rsync && command -v composer"
-          rsync -az -e "ssh -p $PORT -i $HOME/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes" --exclude='.git/' --exclude='/.env' --exclude='/.env.*' --exclude='/vendor/' --exclude='/node_modules/' --exclude='/storage/' --exclude='/bootstrap/cache/' --exclude='/public/hot' ./ "$remote:$ROOT/app/"
-          "${sshcmd[@]}" "$remote" "bash '$ROOT/app/scripts/deploy.sh' '$ROOT'"
+          stage=$(mktemp -d)
+          out=$(mktemp -d)
+          git archive HEAD | tar -x -C "$stage"
+          mkdir -p "$stage/public/build"
+          cp -a public/build/. "$stage/public/build/"
+          printf '%s\n' "$GITHUB_SHA" > "$stage/DEPLOY_COMMIT"
+          tar -czf "$out/anoar-clientes.tar.gz" -C "$stage" .
+          (cd "$out" && sha256sum anoar-clientes.tar.gz > anoar-clientes.tar.gz.sha256)
+          tag="deploy-$GITHUB_SHA"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; leaving it immutable."
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --title "Deploy ${GITHUB_SHA:0:7}" --notes "Build da branch main" --latest "$out/anoar-clientes.tar.gz" "$out/anoar-clientes.tar.gz.sha256"
+          fi

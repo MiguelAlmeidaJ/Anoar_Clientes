@@ -1,36 +1,23 @@
 # ANOAR Clientes
 
-Laravel 12 + Inertia + React + TypeScript. PHP 8.2+, Composer, Node para build local e MySQL/MariaDB.
+Laravel 12 + Inertia + React + TypeScript. PHP 8.2+, Composer, Node para build local e MariaDB.
 
-## Instalação local
+## Publicação ValueHost (pull HTTPS)
 
-```bash
-composer install
-cp .env.example .env
-php artisan key:generate
-npm install
-npm run build
-php artisan migrate
-php artisan anoar:admin
-php artisan serve
-```
+O GitHub Actions compila a main e publica um pacote público por SHA em Releases. Nunca inclua .env, dados de clientes ou credenciais em arquivos versionados. A hospedagem consulta a main por HTTPS e baixa somente o pacote correspondente. O script verifica SHA-256 e commit; o checksum detecta corrupção, não substitui a confiança no repositório e no workflow.
 
-Configure um banco exclusivo antes das migrações. O comando interativo anoar:admin cria um administrador com senha protegida por hash. Não existe cadastro público. Todos os usuários criados nesta fase são administradores. Os módulos do painel ainda estão em desenvolvimento.
+Desative o deploy nativo do DirectAdmin. Instale scripts/pull-deploy.sh fora de app e public_html em uma pasta privada, revise e execute manualmente antes de agendar via cron. O script exige bash, git, curl, tar, sha256sum, flock, rsync, composer e PHP. Preserva .env, storage e index.php público. Não remove arquivos antigos nem executa migrações automaticamente. Uma cópia parcial do código anterior fica em .deploy/previous; não é um rollback completo. Atualizações são feitas no local e podem causar indisponibilidade em caso de falha. Faça backup antes da primeira execução. Proteja a main.
 
-## Publicação ValueHost
+Após a primeira publicação da autenticação, execute em app:
 
-O workflow Build and deploy compila na main e envia para a estrutura existente app/ + public_html/. Configure os seis secrets SSH conforme o ambiente e desative o deploy nativo concorrente. Nunca envie .env ao GitHub.
+    php artisan migrate --force
+    php artisan anoar:admin
+    php artisan optimize:clear
 
-Antes de acessar o login pela primeira vez, faça backup do banco e execute na pasta privada app:
+Não há cadastro público; usuários criados neste estágio são administradores. Use HTTPS válido e SESSION_SECURE_COOKIE=true. Revogue credenciais potencialmente expostas.
 
-```bash
-php artisan migrate --force
-php artisan anoar:admin
-php artisan optimize:clear
-```
+## Desenvolvimento local
 
-Use HTTPS válido e SESSION_SECURE_COOKIE=true em produção. Revogue credenciais que possam ter sido expostas anteriormente. O workflow preserva .env, storage e o index.php público adaptado. Não executa migrações automaticamente nem remove arquivos antigos. Proteja main e restrinja a chave de deploy.
-
-## Fluxo Git
+composer install; configure .env; php artisan key:generate; npm install; npm run build; php artisan migrate; php artisan anoar:admin; php artisan serve.
 
 develop para desenvolvimento, main para publicação, commits agrupados por funcionalidade.
