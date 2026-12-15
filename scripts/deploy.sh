@@ -14,7 +14,12 @@ php artisan optimize:clear
 php artisan route:list
 # Publish hashed assets first; manifest last. Preserve existing assets for in-flight requests.
 mkdir -p "$root/public_html/build"
-rsync -a --exclude=manifest.json public/build/ "$root/public_html/build/"
+rsync -a --chmod=D755,F644 --exclude=manifest.json public/build/ "$root/public_html/build/"
+find "$root/public_html/build" -type d -exec chmod 755 {} +
+find "$root/public_html/build" -type f -exec chmod 644 {} +
 install -m 644 public/build/manifest.json "$root/public_html/build/manifest.json.next"
 mv -f "$root/public_html/build/manifest.json.next" "$root/public_html/build/manifest.json"
-echo "Deployment files updated. Validate HTTPS and /up separately."
+php -r '$m=json_decode(file_get_contents($argv[1]),true,512,JSON_THROW_ON_ERROR); foreach($m as $entry){foreach(array_merge([$entry["file"]],$entry["css"]??[],$entry["assets"]??[]) as $file){echo $file,PHP_EOL;}}' "$root/public_html/build/manifest.json" | while IFS= read -r asset; do
+  curl -fsS --max-time 20 -o /dev/null "https://clientes.anoar.com.br/build/$asset"
+done
+echo "Deployment files updated and public assets verified."
