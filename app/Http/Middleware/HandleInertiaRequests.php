@@ -7,6 +7,7 @@ class HandleInertiaRequests extends Middleware
     protected $rootView = 'app';
     public function share(Request $request): array {
         return array_merge(parent::share($request), [
+            'flash'=>['success'=>fn()=> $request->session()->get('success')],
             'auth'=>['user'=>fn()=> $request->user()?->only(['id','name','email'])],
         ]);
     }
