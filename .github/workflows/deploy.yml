@@ -1,0 +1,49 @@
+name: Build and deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: anoar-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build frontend
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run build
+          test -s public/build/manifest.json
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/deploy_key ~/.ssh/known_hosts
+      - name: Deploy
+        env:
+          HOST: ${{ secrets.SSH_HOST }}
+          PORT: ${{ secrets.SSH_PORT }}
+          USER: ${{ secrets.SSH_USERNAME }}
+          ROOT: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          [[ "$ROOT" == /home/"$USER"/domains/clientes.anoar.com.br ]]
+          [[ "$PORT" =~ ^[0-9]+$ ]]
+          remote="$USER@$HOST"
+          sshcmd=(ssh -p "$PORT" -i "$HOME/.ssh/deploy_key" -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes)
+          "${sshcmd[@]}" "$remote" "test -f '$ROOT/app/.env' && test -f '$ROOT/public_html/index.php' && test ! -L '$ROOT/app' && test ! -L '$ROOT/public_html' && command -v rsync && command -v composer"
+          rsync -az -e "ssh -p $PORT -i $HOME/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes" --exclude='.git/' --exclude='/.env' --exclude='/.env.*' --exclude='/vendor/' --exclude='/node_modules/' --exclude='/storage/' --exclude='/bootstrap/cache/' --exclude='/public/hot' ./ "$remote:$ROOT/app/"
+          "${sshcmd[@]}" "$remote" "bash '$ROOT/app/scripts/deploy.sh' '$ROOT'"
