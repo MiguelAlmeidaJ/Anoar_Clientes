@@ -4,6 +4,7 @@ use App\Http\Controllers\ClientController;
 use App\Models\Client;
 use App\Http\Controllers\HostingController;
 use App\Http\Controllers\ServiceController;
+use App\Http\Controllers\FinanceController;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Route;
@@ -28,5 +29,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/contratos',[ServiceController::class,'index'])->name('contracts.index');
     Route::post('/contratos',[ServiceController::class,'attach']);
     Route::put('/contratos/{id}',[ServiceController::class,'updateContract'])->whereNumber('id');
+    Route::get('/financeiro',[FinanceController::class,'index'])->name('finance.index');
+    Route::post('/financeiro/gerar',[FinanceController::class,'generate'])->middleware('throttle:5,1');
+    Route::post('/financeiro/{kind}',[FinanceController::class,'store'])->whereIn('kind',['receivables','expenses']);
+    Route::post('/financeiro/{kind}/{id}/pagar',[FinanceController::class,'settle'])->whereIn('kind',['receivables','expenses'])->whereNumber('id');
+    Route::post('/financeiro/{kind}/{id}/cancelar',[FinanceController::class,'cancel'])->whereIn('kind',['receivables','expenses'])->whereNumber('id');
     Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
 });
