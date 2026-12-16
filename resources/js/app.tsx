@@ -3,8 +3,9 @@ import { createRoot } from 'react-dom/client';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Clients from './pages/Clients';
+import Hosting from './pages/Hosting';
 import './style.css';
-const pages = {Login, Dashboard, Clients};
+const pages = {Login, Dashboard, Clients, Hosting};
 createInertiaApp({title: title => title + ' | ANOAR Clientes', resolve: name => {
     const page = pages[name as keyof typeof pages];
     if (!page) throw new Error('Página não encontrada');
