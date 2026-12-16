@@ -2,7 +2,7 @@
   "name": "anoar/clientes",
   "type": "project",
   "require": {
-    "php": "^8.2",
+    "php": "^8.3",
     "laravel/framework": "^12.0",
     "inertiajs/inertia-laravel": "^2.0"
   },
@@ -16,6 +16,24 @@
     "post-autoload-dump": [
       "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
       "@php artisan package:discover --ansi"
-    ]
-  }
+    ],
+    "test": "phpunit"
+  },
+  "require-dev": {
+    "phpunit/phpunit": "^11.5",
+    "mockery/mockery": "^1.6"
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
+  "config": {
+    "platform": {
+      "php": "8.3.0"
+    },
+    "sort-packages": true
+  },
+  "description": "Sistema de gestão de clientes e financeiro ANOAR",
+  "license": "proprietary"
 }

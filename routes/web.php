@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
+Route::post('/webhooks/asaas', \App\Http\Controllers\AsaasWebhookController::class)->name('webhooks.asaas');
 Route::get('/', fn () => redirect()->route('dashboard'));
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'create'])->name('login');
@@ -33,6 +34,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/financeiro',[FinanceController::class,'index'])->name('finance.index');
     Route::post('/financeiro/asaas/{id}/criar',[AsaasController::class,'create'])->whereNumber('id')->middleware('throttle:5,1');
     Route::post('/financeiro/asaas/{id}/consultar',[AsaasController::class,'refresh'])->whereNumber('id')->middleware('throttle:15,1');
+    Route::post('/financeiro/asaas/{id}/desfazer-baixa',[AsaasController::class,'undo'])->whereNumber('id')->middleware('throttle:5,1');
     Route::post('/financeiro/gerar',[FinanceController::class,'generate'])->middleware('throttle:5,1');
     Route::post('/financeiro/{kind}',[FinanceController::class,'store'])->whereIn('kind',['receivables','expenses']);
     Route::post('/financeiro/{kind}/{id}/pagar',[FinanceController::class,'settle'])->whereIn('kind',['receivables','expenses'])->whereNumber('id');

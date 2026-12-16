@@ -1,6 +1,6 @@
 # ANOAR Clientes
 
-Laravel 12 + Inertia + React + TypeScript. PHP 8.2+, Composer, Node para build local e MariaDB.
+Laravel 12 + Inertia + React + TypeScript. PHP 8.3+, Composer, Node para build local e MariaDB.
 
 ## Publicação ValueHost (pull HTTPS)
 
@@ -21,3 +21,9 @@ Não há cadastro público; usuários criados neste estágio são administradore
 composer install; configure .env; php artisan key:generate; npm install; npm run build; php artisan migrate; php artisan anoar:admin; php artisan serve.
 
 develop para desenvolvimento, main para publicação, commits agrupados por funcionalidade.
+
+## Asaas opcional
+
+Consulte [operação, webhook, atualização e roteiro Sandbox](docs/asaas.md). Produção bloqueada por padrão.
+
+Validação: `composer install`, `composer test`, `npm ci`, `npm run typecheck`, `npm run build`. Testes usam API simulada e SQLite em memória, sem credenciais reais.

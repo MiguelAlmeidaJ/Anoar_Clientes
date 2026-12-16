@@ -22,10 +22,10 @@ class FinanceController
    $summary['pending']=(float)DB::table('receivables')->where('status','pending')->whereBetween('due_at',[$first,$end])->sum('amount');
    $summary['overdue']=(float)DB::table('receivables')->where('status','pending')->where('due_at','<',$today)->sum('amount');
    $summary['balance']=round($summary['received']-$summary['spent'],2);
-   $q=$tab==='expenses'?DB::table('expenses as f')->select('f.*'):DB::table('receivables as f')->join('clients as c','c.id','=','f.client_id')->select('f.*','c.company');
+   $q=$tab==='expenses'?DB::table('expenses as f')->select('f.*'):DB::table('receivables as f')->join('clients as c','c.id','=','f.client_id')->select('f.*','c.company','c.document');
    $rows=$q->where(fn($q)=>$q->whereBetween('f.due_at',[$first,$end])->orWhere(fn($q)=>$q->where('f.status','paid')->whereBetween('f.paid_at',[$first,$end])))->orderBy('f.due_at')->orderBy('f.id')->paginate(25)->withQueryString();
   }
-  return Inertia::render('Finance',['asaasEnabled'=>$ready && Schema::hasColumn('receivables','asaas_state') && app(\App\Services\Asaas::class)->enabled(),'ready'=>$ready,'month'=>$month,'tab'=>$tab,'today'=>$today,'summary'=>$summary,'rows'=>$rows,'clients'=>$ready?DB::table('clients')->orderBy('company')->get(['id','company']):[]]);
+  return Inertia::render('Finance',['asaasEnabled'=>$ready && Schema::hasColumn('receivables','asaas_operation') && app(\App\Services\Asaas::class)->enabled(),'asaasEnvironment'=>config('asaas.environment'),'ready'=>$ready,'month'=>$month,'tab'=>$tab,'today'=>$today,'summary'=>$summary,'rows'=>$rows,'clients'=>$ready?DB::table('clients')->orderBy('company')->get(['id','company']):[]]);
  }
  public function store(Request $r,string $kind) {
   abort_unless($this->ready(),503);abort_unless(in_array($kind,['receivables','expenses'],true),404);
@@ -40,13 +40,27 @@ class FinanceController
   $rules=['paid_at'=>'required|date_format:Y-m-d|before_or_equal:'.$this->today()->toDateString()];
   if($kind==='receivables')$rules['method']='required|in:pix,transfer,card,cash,boleto,other';
   $data=$r->validate($rules);
-  $updated=DB::table($kind)->where('id',$id)->where('status','pending')->update($data+['status'=>'paid','recorded_by'=>$r->user()->id,'updated_at'=>now()]);
+  if($kind==='receivables' && DB::table($kind)->where('id',$id)->whereNotNull('asaas_state')->exists()) {
+   try {app(\App\Services\AsaasBilling::class)->operate($id,'receive',$data+['recorded_by'=>$r->user()->id]);}
+   catch(\RuntimeException $e){return back()->withErrors(['finance'=>$e->getMessage()]);}
+   return back()->with('success','Recebimento consultado no Asaas. Confira a sincronização; Sandbox não altera o caixa.');
+  }
+  $query=DB::table($kind)->where('id',$id)->where('status','pending');
+  if($kind==='receivables')$query->whereNull('asaas_state');
+  $updated=$query->update($data+['status'=>'paid','recorded_by'=>$r->user()->id,'updated_at'=>now()]);
   if(!$updated) return back()->withErrors(['finance'=>'Lançamento inexistente ou já liquidado/cancelado.']);
   return back()->with('success','Pagamento registrado.');
  }
  public function cancel(Request $r,string $kind,int $id) {
   abort_unless($this->ready(),503);abort_unless(in_array($kind,['receivables','expenses'],true),404);
-  $updated=DB::table($kind)->where('id',$id)->where('status','pending')->update(['status'=>'cancelled','recorded_by'=>$r->user()->id,'updated_at'=>now()]);
+  if($kind==='receivables' && DB::table($kind)->where('id',$id)->whereNotNull('asaas_state')->exists()) {
+   try {app(\App\Services\AsaasBilling::class)->operate($id,'cancel',['recorded_by'=>$r->user()->id]);}
+   catch(\RuntimeException $e){return back()->withErrors(['finance'=>$e->getMessage()]);}
+   return back()->with('success','Cancelamento consultado no Asaas. Confira a sincronização.');
+  }
+  $query=DB::table($kind)->where('id',$id)->where('status','pending');
+  if($kind==='receivables')$query->whereNull('asaas_state');
+  $updated=$query->update(['status'=>'cancelled','recorded_by'=>$r->user()->id,'updated_at'=>now()]);
   return $updated?back()->with('success','Lançamento cancelado; histórico preservado.'):back()->withErrors(['finance'=>'Somente lançamentos pendentes podem ser cancelados.']);
  }
  public function generate(Request $r) {
