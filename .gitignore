@@ -7,3 +7,4 @@
 !.env.example
 /storage/logs/*.log
 /bootstrap/cache/*.php
+/.phpunit.cache/
