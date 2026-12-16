@@ -25,7 +25,7 @@ class FinanceController
    $q=$tab==='expenses'?DB::table('expenses as f')->select('f.*'):DB::table('receivables as f')->join('clients as c','c.id','=','f.client_id')->select('f.*','c.company');
    $rows=$q->where(fn($q)=>$q->whereBetween('f.due_at',[$first,$end])->orWhere(fn($q)=>$q->where('f.status','paid')->whereBetween('f.paid_at',[$first,$end])))->orderBy('f.due_at')->orderBy('f.id')->paginate(25)->withQueryString();
   }
-  return Inertia::render('Finance',['ready'=>$ready,'month'=>$month,'tab'=>$tab,'today'=>$today,'summary'=>$summary,'rows'=>$rows,'clients'=>$ready?DB::table('clients')->orderBy('company')->get(['id','company']):[]]);
+  return Inertia::render('Finance',['asaasEnabled'=>$ready && Schema::hasColumn('receivables','asaas_state') && app(\App\Services\Asaas::class)->enabled(),'ready'=>$ready,'month'=>$month,'tab'=>$tab,'today'=>$today,'summary'=>$summary,'rows'=>$rows,'clients'=>$ready?DB::table('clients')->orderBy('company')->get(['id','company']):[]]);
  }
  public function store(Request $r,string $kind) {
   abort_unless($this->ready(),503);abort_unless(in_array($kind,['receivables','expenses'],true),404);
